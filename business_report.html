@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Business Report - Stashio</title>
+    
+    <meta name="theme-color" content="#4F46E5">
+
+    <script>
+        const loggedInUser = localStorage.getItem('tempUserPhone') || sessionStorage.getItem('tempUserPhone') || localStorage.getItem('userPhone');
+        const activeShopId = localStorage.getItem('activeShopId');
+        if (!loggedInUser) window.location.replace("index.html");
+        else if (!activeShopId) window.location.replace("dashboard.html");
+    </script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <style>
+        :root {
+            --primary: #4F46E5; --secondary: #ec4899; --bg-color: #f3f4f6;
+            --white: #ffffff; --text-dark: #1f2937; --text-light: #6b7280;
+            --danger: #ef4444; --success: #10b981; --warning: #f59e0b;
+            --blue: #3b82f6; --purple: #8b5cf6;
+            --border-radius: 20px; --shadow: 0 10px 25px rgba(0,0,0,0.05);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', 'Hind Siliguri', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background-color: var(--bg-color); color: var(--text-dark); overflow-x: hidden; padding-bottom: 30px; }
+
+        /* Header */
+        .app-header {
+            background: linear-gradient(135deg, var(--primary) 0%, #764ba2 100%);
+            padding: 20px 20px 45px 20px; color: white; border-bottom-left-radius: 30px; border-bottom-right-radius: 30px;
+            position: sticky; top: 0; z-index: 50;
+        }
+        .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .header-title { display: flex; align-items: center; gap: 12px; font-size: 18px; font-weight: 700; }
+        .header-title a { color: white; text-decoration: none; }
+        .btn-pdf { background: rgba(255,255,255,0.2); border: none; padding: 8px 12px; border-radius: 10px; color: white; font-size: 12px; font-weight: 600; cursor: pointer; backdrop-filter: blur(5px); display: flex; align-items: center; gap: 5px; }
+
+        /* Filter Section */
+        .filter-card { background: var(--white); border-radius: 16px; padding: 15px; margin: -25px 15px 15px 15px; box-shadow: var(--shadow); position: relative; z-index: 60; }
+        .filter-tabs { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 5px; margin-bottom: 10px; }
+        .filter-tabs::-webkit-scrollbar { display: none; }
+        .tab-btn { background: #f1f5f9; border: none; padding: 8px 15px; border-radius: 20px; font-size: 12px; font-weight: 600; color: var(--text-light); cursor: pointer; white-space: nowrap; transition: 0.3s; }
+        .tab-btn.active { background: var(--primary); color: white; box-shadow: 0 4px 10px rgba(79,70,229,0.3); }
+
+        .custom-date { display: none; gap: 10px; align-items: center; margin-top: 10px; background: #f8fafc; padding: 10px; border-radius: 12px; border: 1px dashed #cbd5e1; }
+        .custom-date input { flex: 1; padding: 8px; border: 1px solid #e5e7eb; border-radius: 8px; font-size: 12px; outline: none; }
+        .btn-go { background: var(--text-dark); color: white; border: none; padding: 8px 15px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+
+        /* Big Net Profit Card */
+        .net-profit-card { background: linear-gradient(135deg, #10b981 0%, #059669 100%); margin: 0 15px 20px 15px; border-radius: 20px; padding: 25px 20px; color: white; text-align: center; box-shadow: 0 10px 20px rgba(16,185,129,0.3); position: relative; overflow: hidden; }
+        .net-profit-card.loss { background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%); box-shadow: 0 10px 20px rgba(239,68,68,0.3); }
+        .np-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; opacity: 0.9; margin-bottom: 5px; }
+        .np-amount { font-size: 36px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 5px; }
+        .np-subtitle { font-size: 11px; opacity: 0.8; margin-top: 5px; }
+        .np-icon { position: absolute; right: -20px; bottom: -20px; font-size: 100px; opacity: 0.1; }
+
+        /* Report Grid */
+        .report-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin: 0 15px; }
+        .report-box { background: var(--white); border-radius: 16px; padding: 15px; box-shadow: var(--shadow); border-left: 4px solid transparent; }
+        
+        .box-sales { border-left-color: var(--blue); }
+        .box-sales .rb-icon { color: var(--blue); background: #dbeafe; }
+        
+        .box-purch { border-left-color: var(--orange); }
+        .box-purch .rb-icon { color: var(--orange); background: #fef3c7; }
+        
+        .box-profit { border-left-color: var(--success); }
+        .box-profit .rb-icon { color: var(--success); background: #dcfce3; }
+        
+        .box-exp { border-left-color: var(--danger); }
+        .box-exp .rb-icon { color: var(--danger); background: #fee2e2; }
+
+        .rb-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .rb-icon { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+        .rb-title { font-size: 11px; font-weight: 600; color: var(--text-light); text-transform: uppercase; }
+        .rb-amount { font-size: 18px; font-weight: 800; color: var(--text-dark); }
+
+        /* Formula Box */
+        .formula-box { margin: 20px 15px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 16px; padding: 15px; font-size: 11px; color: var(--text-light); font-weight: 500; text-align: center; }
+        .formula-box strong { color: var(--text-dark); }
+        
+        /* Loader */
+        #loading { text-align: center; padding: 40px; color: var(--text-light); font-weight: 600; font-size: 13px; }
+    </style>
+</head>
+<body>
+
+    <div class="app-header">
+        <div class="header-top">
+            <div class="header-title">
+                <a href="home.html"><i class="fas fa-arrow-left"></i></a>
+                <span>Business Report</span>
+            </div>
+            <button onclick="window.print()" class="btn-pdf"><i class="fas fa-print"></i> Print</button>
+        </div>
+    </div>
+
+    <div class="filter-card">
+        <div class="filter-tabs" id="filterTabs">
+            <button class="tab-btn active" onclick="setFilter('today', this)">Today</button>
+            <button class="tab-btn" onclick="setFilter('yesterday', this)">Yesterday</button>
+            <button class="tab-btn" onclick="setFilter('7days', this)">Last 7 Days</button>
+            <button class="tab-btn" onclick="setFilter('thisMonth', this)">This Month</button>
+            <button class="tab-btn" onclick="setFilter('custom', this)"><i class="fas fa-calendar-alt"></i> Custom</button>
+        </div>
+
+        <div class="custom-date" id="customDateSection">
+            <input type="date" id="dateFrom">
+            <span style="color:var(--text-light); font-weight:bold;">-</span>
+            <input type="date" id="dateTo">
+            <button class="btn-go" onclick="calculateReport()">GO</button>
+        </div>
+    </div>
+
+    <div id="loading">
+        <i class="fas fa-spinner fa-spin" style="font-size: 24px; color: var(--primary); margin-bottom: 10px;"></i><br>Calculating Accounts...
+    </div>
+
+    <div id="reportContent" style="display: none;">
+        <div class="net-profit-card" id="netProfitCard">
+            <i class="fas fa-chart-line np-icon"></i>
+            <div class="np-title">Net Profit (আসল লাভ)</div>
+            <div class="np-amount" id="txtNetProfit">৳0</div>
+            <div class="np-subtitle">After deducting all expenses</div>
+        </div>
+
+        <div class="report-grid">
+            <div class="report-box box-sales">
+                <div class="rb-header">
+                    <div class="rb-title">Total Sales</div>
+                    <div class="rb-icon"><i class="fas fa-shopping-bag"></i></div>
+                </div>
+                <div class="rb-amount" id="txtSales">৳0</div>
+            </div>
+
+            <div class="report-box box-profit">
+                <div class="rb-header">
+                    <div class="rb-title">Gross Profit</div>
+                    <div class="rb-icon"><i class="fas fa-coins"></i></div>
+                </div>
+                <div class="rb-amount" id="txtGrossProfit">৳0</div>
+            </div>
+
+            <div class="report-box box-exp">
+                <div class="rb-header">
+                    <div class="rb-title">Total Expenses</div>
+                    <div class="rb-icon"><i class="fas fa-wallet"></i></div>
+                </div>
+                <div class="rb-amount" id="txtExpense">৳0</div>
+            </div>
+
+            <div class="report-box box-purch">
+                <div class="rb-header">
+                    <div class="rb-title">Total Purchase</div>
+                    <div class="rb-icon"><i class="fas fa-cart-arrow-down"></i></div>
+                </div>
+                <div class="rb-amount" id="txtPurchase">৳0</div>
+            </div>
+        </div>
+
+        <div class="formula-box">
+            <i class="fas fa-info-circle text-primary"></i> <strong>Formula:</strong><br>
+            Gross Profit = (Sell Price - Buy Price) of sold items.<br>
+            Net Profit = Gross Profit - Total Expenses.
+        </div>
+    </div>
+
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-app.js";
+        import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBeAEsuacInlrQx05C1uDtqL0DeFzRojMY",
+            authDomain: "stashio-6b332.firebaseapp.com",
+            databaseURL: "https://stashio-6b332-default-rtdb.firebaseio.com",
+            projectId: "stashio-6b332",
+            storageBucket: "stashio-6b332.firebasestorage.app"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        const SHOP_ID = localStorage.getItem('activeShopId');
+
+        let salesData = [];
+        let expenseData = [];
+        let purchaseData = [];
+
+        let currentFilter = 'today';
+        
+        window.onload = () => {
+            fetchData();
+        };
+
+        function fetchData() {
+            let loadedCount = 0;
+            const checkDone = () => {
+                loadedCount++;
+                if(loadedCount === 3) {
+                    document.getElementById('loading').style.display = 'none';
+                    document.getElementById('reportContent').style.display = 'block';
+                    calculateReport();
+                }
+            };
+
+            // 1. Fetch Sales
+            onValue(ref(db, 'sales_history'), (snap) => {
+                salesData = [];
+                if(snap.exists()) {
+                    salesData = Object.values(snap.val()).filter(s => s.shop_id === SHOP_ID);
+                }
+                checkDone();
+            });
+
+            // 2. Fetch Expenses
+            onValue(ref(db, 'expenses_book'), (snap) => {
+                expenseData = [];
+                if(snap.exists()) {
+                    expenseData = Object.values(snap.val()).filter(e => e.shop_id === SHOP_ID);
+                }
+                checkDone();
+            });
+
+            // 3. Fetch Purchases
+            onValue(ref(db, 'purchase_history'), (snap) => {
+                purchaseData = [];
+                if(snap.exists()) {
+                    purchaseData = Object.values(snap.val()).filter(p => p.shop_id === SHOP_ID);
+                }
+                checkDone();
+            });
+        }
+
+        window.setFilter = (type, btnElement) => {
+            // Update UI
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            btnElement.classList.add('active');
+
+            currentFilter = type;
+
+            if(type === 'custom') {
+                document.getElementById('customDateSection').style.display = 'flex';
+                // Set default to today if empty
+                if(!document.getElementById('dateFrom').value) {
+                    const today = new Date().toISOString().split('T')[0];
+                    document.getElementById('dateFrom').value = today;
+                    document.getElementById('dateTo').value = today;
+                }
+            } else {
+                document.getElementById('customDateSection').style.display = 'none';
+                calculateReport();
+            }
+        };
+
+        window.calculateReport = () => {
+            let startMs = 0, endMs = 0;
+            const now = new Date();
+
+            if (currentFilter === 'today') {
+                startMs = new Date(now.setHours(0,0,0,0)).getTime();
+                endMs = new Date(now.setHours(23,59,59,999)).getTime();
+            } 
+            else if (currentFilter === 'yesterday') {
+                const yest = new Date(now);
+                yest.setDate(yest.getDate() - 1);
+                startMs = new Date(yest.setHours(0,0,0,0)).getTime();
+                endMs = new Date(yest.setHours(23,59,59,999)).getTime();
+            }
+            else if (currentFilter === '7days') {
+                const past7 = new Date(now);
+                past7.setDate(past7.getDate() - 6);
+                startMs = new Date(past7.setHours(0,0,0,0)).getTime();
+                endMs = new Date(new Date().setHours(23,59,59,999)).getTime();
+            }
+            else if (currentFilter === 'thisMonth') {
+                startMs = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+                endMs = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23,59,59,999).getTime();
+            }
+            else if (currentFilter === 'custom') {
+                const dFrom = document.getElementById('dateFrom').value;
+                const dTo = document.getElementById('dateTo').value;
+                if(!dFrom || !dTo) return alert("Select both dates!");
+                startMs = new Date(dFrom).setHours(0,0,0,0);
+                endMs = new Date(dTo).setHours(23,59,59,999);
+            }
+
+            // Calculations
+            let totalSales = 0;
+            let grossProfit = 0; // The profit saved directly from sell.html
+            let totalExpense = 0;
+            let totalPurchase = 0;
+
+            // Calc Sales & Profit
+            salesData.forEach(s => {
+                const d = s.created_at || (s.date ? new Date(s.date).getTime() : 0);
+                if(d >= startMs && d <= endMs) {
+                    totalSales += Number(s.total_amount || 0);
+                    // IMPORTANT: We use the total_profit calculated during the sale
+                    grossProfit += Number(s.total_profit || 0); 
+                }
+            });
+
+            // Calc Expenses
+            expenseData.forEach(e => {
+                const d = e.date; // assuming stored as timestamp
+                if(d >= startMs && d <= endMs) {
+                    totalExpense += Number(e.amount || 0);
+                }
+            });
+
+            // Calc Purchases
+            purchaseData.forEach(p => {
+                const d = p.created_at || (p.date ? new Date(p.date).getTime() : 0);
+                if(d >= startMs && d <= endMs) {
+                    totalPurchase += Number(p.total_amount || 0);
+                }
+            });
+
+            // Net Profit Formula
+            const netProfit = grossProfit - totalExpense;
+
+            // Update DOM
+            document.getElementById('txtSales').innerText = `৳${totalSales.toLocaleString()}`;
+            document.getElementById('txtGrossProfit').innerText = `৳${grossProfit.toLocaleString()}`;
+            document.getElementById('txtExpense').innerText = `৳${totalExpense.toLocaleString()}`;
+            document.getElementById('txtPurchase').innerText = `৳${totalPurchase.toLocaleString()}`;
+
+            const npCard = document.getElementById('netProfitCard');
+            const npTxt = document.getElementById('txtNetProfit');
+            
+            if(netProfit < 0) {
+                npCard.classList.add('loss');
+                npTxt.innerText = `- ৳${Math.abs(netProfit).toLocaleString()}`;
+                npCard.querySelector('.np-title').innerText = "Net Loss (লোকসান)";
+                npCard.querySelector('.np-icon').className = "fas fa-arrow-trend-down np-icon";
+            } else {
+                npCard.classList.remove('loss');
+                npTxt.innerText = `৳${netProfit.toLocaleString()}`;
+                npCard.querySelector('.np-title').innerText = "Net Profit (আসল লাভ)";
+                npCard.querySelector('.np-icon').className = "fas fa-chart-line np-icon";
+            }
+        };
+    </script>
+</body>
+</html>
